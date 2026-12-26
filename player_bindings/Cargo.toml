@@ -1,0 +1,17 @@
+[package]
+name = "spotify-player-bindings"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "C and WebAssembly bindings for the offline Spotify player core"
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+spotify-player-core = { path = "../player_core" }
+serde_json = "1"
+
+[lints]
+workspace = true

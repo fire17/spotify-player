@@ -111,6 +111,7 @@ pub fn init_playback_subcommand() -> Command {
                 .about("Set the volume percentage")
                 .arg(
                     Arg::new("percent")
+                        .allow_negative_numbers(true)
                         .value_parser(value_parser!(i8).range(-100..=100))
                         .required(true),
                 )
@@ -122,10 +123,20 @@ pub fn init_playback_subcommand() -> Command {
                 ),
         )
         .subcommand(
+            Command::new("seek-to")
+                .about("Seek to an absolute playback position in milliseconds")
+                .arg(
+                    Arg::new("position_ms")
+                        .value_parser(value_parser!(u64))
+                        .required(true),
+                ),
+        )
+        .subcommand(
             Command::new("seek")
-                .about("Seek by an offset milliseconds")
+                .about("Seek by a signed offset in milliseconds")
                 .arg(
                     Arg::new("position_offset_ms")
+                        .allow_negative_numbers(true)
                         .value_parser(value_parser!(i64))
                         .required(true),
                 ),

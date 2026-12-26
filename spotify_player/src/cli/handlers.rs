@@ -127,6 +127,11 @@ fn handle_playback_subcommand(args: &ArgMatches) -> Result<Request> {
                 is_offset: offset,
             }
         }
+        "seek-to" => Command::SeekTo(
+            *args
+                .get_one::<u64>("position_ms")
+                .expect("position_ms is required"),
+        ),
         "seek" => {
             let position_offset_ms = args
                 .get_one::<i64>("position_offset_ms")
@@ -248,6 +253,18 @@ pub fn handle_cli_subcommand(cmd: &str, args: &ArgMatches) -> Result<()> {
             std::process::exit(1);
         }
         Response::Ok(data) => {
+            if matches!(
+                request,
+                Request::Get(GetRequest::Key(Key::Session | Key::Library))
+            ) {
+                // Retain JSON escaping even when a title contains a newline.
+                use std::io::Write as _;
+                let mut out = std::io::stdout().lock();
+                out.write_all(&data)?;
+                out.write_all(b"\n")?;
+                out.flush()?;
+                return Ok(());
+            }
             println!("{}", String::from_utf8_lossy(&data).replace("\\n", "\n"));
             std::process::exit(0);
         }
@@ -395,4 +412,38 @@ fn print_features() {
     print_feature!("jackaudio-backend");
     print_feature!("sdl-backend");
     print_feature!("gstreamer-backend");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cli::commands::init_playback_subcommand;
+
+    #[test]
+    fn absolute_and_signed_relative_arguments_are_distinct() {
+        let parse = |args: &[&str]| {
+            let matches = init_playback_subcommand()
+                .try_get_matches_from(args)
+                .unwrap();
+            handle_playback_subcommand(&matches).unwrap()
+        };
+        assert!(matches!(
+            parse(&["playback", "seek", "-1300"]),
+            Request::Playback(Command::Seek(-1300))
+        ));
+        assert!(matches!(
+            parse(&["playback", "seek-to", "12000"]),
+            Request::Playback(Command::SeekTo(12000))
+        ));
+        assert!(matches!(
+            parse(&["playback", "volume", "-25", "--offset"]),
+            Request::Playback(Command::Volume {
+                percent: -25,
+                is_offset: true
+            })
+        ));
+        assert!(init_playback_subcommand()
+            .try_get_matches_from(["playback", "seek-to", "-1"])
+            .is_err());
+    }
 }

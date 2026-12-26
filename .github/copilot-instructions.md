@@ -1,0 +1,1 @@
+Read [the shared repository rules](../AGENTS.md) before changing the workspace. They cover the application, the portable core, platform bindings, tests and documentation. Keep the offline protocol separate from the authenticated Spotify adapter and run the [integration checks](../docs/core/BUDGETS.md) for changes to that boundary.

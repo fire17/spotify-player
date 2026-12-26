@@ -1,0 +1,56 @@
+name: Portable core
+on:
+  push:
+    paths: ['player_core/**', 'player_bindings/**', 'examples/core_client.*', 'Cargo.toml', 'Cargo.lock', 'spotify_player/**', '.github/workflows/core.yml']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked -p spotify-player-core -p spotify-player-bindings --all-targets -- -D warnings
+      - run: cargo test --locked -p spotify-player-core -p spotify-player-bindings
+      - if: runner.os == 'macOS'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --release --locked -p spotify-player-core -p spotify-player-bindings
+          cargo build --release --locked -p spotify-player-bindings --target wasm32-unknown-unknown
+          swiftc -import-objc-header player_bindings/include/spotify_player.h examples/core_client.swift target/release/libspotify_player_bindings.a -o target/release/core-swift
+          node player_bindings/tests/parity.mjs target/wasm32-unknown-unknown/release/spotify_player_bindings.wasm target/release/spotify-player-bridge target/release/core-swift
+          python3 examples/core_client.py target/release/spotify-player-bridge
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-linux-android, wasm32-unknown-unknown
+      - run: cargo check -p spotify-player-core -p spotify-player-bindings --lib --locked --target aarch64-apple-ios --target aarch64-linux-android --target wasm32-unknown-unknown
+  adapter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: sudo apt-get update && sudo apt-get install -y libssl-dev libasound2-dev libdbus-1-dev libxcb-shape0-dev libxcb-xfixes0-dev
+      - run: cargo test --locked -p spotify_player --no-default-features
+      - run: cargo clippy --locked -p spotify_player --no-default-features --tests -- -D warnings
+      - run: cargo test --locked -p spotify_player --no-default-features --features rodio-backend,media-control,image,notify,fzf
+      - run: cargo clippy --locked -p spotify_player --no-default-features --features rodio-backend,media-control,image,notify,fzf -- -D warnings

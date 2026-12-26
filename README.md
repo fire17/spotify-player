@@ -1,5 +1,7 @@
 # spotify_player
 
+This fork adds a [portable app core](docs/core/README.md), native and WebAssembly bindings, and a preview-only library engine. See the [feature comparison](docs/core/gaps.md) and [verification results](docs/core/BUDGETS.md). Build this branch from source for these additions. Upstream release packages follow their own timeline.
+
 ## Table of Contents
 
 - [Introduction](#introduction)
@@ -35,7 +37,7 @@
 
 - Minimalist UI with an intuitive paging and popup system.
 - Highly [configurable](https://github.com/aome510/spotify-player/blob/master/docs/config.md)
-- Feature parity with the official Spotify application.
+- Library, playlist and device controls, with feature coverage tracked in the [comparison](docs/core/gaps.md).
 - Support remote control with [Spotify Connect](#spotify-connect).
 - Support [streaming](#streaming) songs directly from the terminal.
 - Support [audio visualization](#audio-visualization).
@@ -421,6 +423,20 @@ For more details, run `spotify_player -h` or `spotify_player {command} -h`.
 
 - On first use, run `spotify_player authenticate` to authenticate the app.
 - CLI commands communicate with a client socket on port `client_port` (default: `8080`). If no instance is running, a new client is started, which may increase latency.
+
+#### Application commands in this fork
+
+With the same build running on both ends, use `get key session` for the current device, media, playhead and controls. Use `get key library` for normalized liked tracks. Both emit JSON. The existing UDP transport can lose large transfers. Check completeness before using an export and treat missing data as unknown.
+
+```sh
+spotify_player get key session
+spotify_player get key library
+spotify_player playback seek-to 90000
+spotify_player playback seek -10000
+spotify_player playback volume --offset -10
+```
+
+The last three commands change playback. Seek positions are milliseconds, capped before the end of the track. Volume offsets saturate at 0 and 100. The [offline core](docs/core/README.md) accepts sample data without Spotify credentials.
 
 #### Scripting
 

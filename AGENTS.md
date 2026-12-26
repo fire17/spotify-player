@@ -8,6 +8,10 @@ This file guides coding agents when working in this repository.
 
 ## Architecture
 
+### Workspace
+
+Keep `player_core` free of network, credential, device, UI and platform dependencies. The JSON protocol and typed Rust API live there. The executable uses stdout exclusively for protocol responses. The `player_bindings` crate owns the C and WebAssembly boundary. Preserve its pointer lifetime contract. Keep SDK conversions in `spotify_player/src/cli/core.rs`. See [the integration guide](docs/core/README.md) and [verification commands](docs/core/BUDGETS.md).
+
 ### Key modules in `spotify_player/src/`
 
 | Module                        | Responsibility                                                              |
@@ -32,7 +36,7 @@ This file guides coding agents when working in this repository.
 | `ui/{page,playback,popup}.rs` | Render functions for pages, playback bar, popups                            |
 | `ui/streaming.rs`             | FFT audio visualizer: `VisualizationSink`, `VisBands`, bar chart            |
 | `streaming.rs`                | librespot connection + audio backend setup (feature-gated)                  |
-| `cli/`                        | Unix socket server and client for inter-process CLI commands                |
+| `cli/`                        | Loopback UDP server, CLI client and portable data adapters                    |
 | `auth.rs`                     | OAuth scopes and librespot credential/session building                      |
 | `media_control.rs`            | OS media key integration via `souvlaki` (feature-gated)                     |
 
@@ -70,7 +74,9 @@ Default: `rodio-backend` + `media-control`. Gate feature-specific code with `#[c
 CI treats all warnings as errors. Before committing, run what CI runs:
 
 ```sh
-cargo fmt --all                      # CI checks: cargo fmt --all -- --check
+cargo fmt --all -- --check
+cargo test --locked -p spotify-player-core -p spotify-player-bindings
+cargo clippy --locked -p spotify-player-core -p spotify-player-bindings --all-targets -- -D warnings
 cargo test --no-default-features --features rodio-backend,media-control,image,notify,fzf
 cargo clippy --no-default-features --features rodio-backend,media-control,image,notify,fzf -- -D warnings
 cargo clippy --no-default-features -- -D warnings   # core paths, no features

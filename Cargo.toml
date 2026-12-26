@@ -1,5 +1,6 @@
 [workspace]
-members = ["spotify_player"]
+members = ["spotify_player", "player_core", "player_bindings"]
+default-members = ["spotify_player"]
 resolver = "2"
 
 [profile.release]

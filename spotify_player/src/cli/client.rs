@@ -204,6 +204,15 @@ async fn handle_get_key_request(
     key: Key,
 ) -> Result<Vec<u8>> {
     Ok(match key {
+        Key::Session => {
+            let data = current_playback(client, state).await?;
+            serde_json::to_vec(&data.as_ref().map(super::core::snapshot))?
+        }
+        Key::Library => {
+            let tracks = client.current_user_saved_tracks().await?;
+            let portable: Vec<_> = tracks.into_iter().map(super::core::track).collect();
+            serde_json::to_vec(&portable)?
+        }
         Key::Playback => {
             let playback = current_playback(client, state).await?;
             serde_json::to_vec(&playback)?
@@ -349,11 +358,27 @@ async fn handle_playback_request(
     state: Option<&SharedState>,
     command: Command,
 ) -> Result<()> {
-    let playback = if let Some(state) = state {
-        state.player.read().buffered_playback.clone()
+    use spotify_player_core::playback::{volume, Seek};
+    // A seek must use one fresh observation for both the device and its position.
+    let fresh = state.is_none() || matches!(command, Command::Seek(_) | Command::SeekTo(_));
+    let context = if fresh {
+        client.current_playback2().await?
     } else {
-        let playback = client.current_playback2().await?;
-        playback.as_ref().map(PlaybackMetadata::from_playback)
+        None
+    };
+    let playback = if fresh {
+        context.as_ref().map(PlaybackMetadata::from_playback)
+    } else {
+        state.and_then(|s| s.player.read().buffered_playback.clone())
+    };
+    let seek = |target| -> Result<PlayerRequest> {
+        let data = context.as_ref().context("no active playback found")?;
+        let ms = super::core::snapshot(data)
+            .seek(target)
+            .map_err(anyhow::Error::msg)?;
+        let position = chrono::Duration::try_milliseconds(i64::try_from(ms)?)
+            .context("invalid seek target")?;
+        Ok(PlayerRequest::SeekTrack(position))
     };
 
     let player_request = match command {
@@ -427,32 +452,16 @@ async fn handle_playback_request(
         Command::Shuffle => PlayerRequest::Shuffle,
         Command::Repeat => PlayerRequest::Repeat,
         Command::Volume { percent, is_offset } => {
-            let volume = playback
+            let current = playback
                 .as_ref()
-                .context("no active playback found!")?
+                .context("no active playback found")?
                 .volume
-                .context("playback has no volume!")?;
-            let percent = if is_offset {
-                std::cmp::max(0, (volume as i8) + percent)
-            } else {
-                percent
-            };
-            PlayerRequest::Volume(percent.try_into()?)
+                .context("playback has no volume")?;
+            let level = volume(Some(current), percent, is_offset).map_err(anyhow::Error::msg)?;
+            PlayerRequest::Volume(level)
         }
-        Command::Seek(position_offset_ms) => {
-            // Playback's progress cannot be computed trivially without knowing the `playback` variable in
-            // the function scope is from the application's state (cached) or the `current_playback` API.
-            // Therefore, we need to make an additional API request to get the playback's progress.
-            let progress = client
-                .current_playback2()
-                .await?
-                .context("no active playback found!")?
-                .progress
-                .context("playback has no progress!")?;
-            PlayerRequest::SeekTrack(
-                progress + chrono::Duration::try_milliseconds(position_offset_ms).unwrap(),
-            )
-        }
+        Command::Seek(delta) => seek(Seek::Relative(delta))?,
+        Command::SeekTo(ms) => seek(Seek::Absolute(ms))?,
     };
 
     if let Some(state) = state {

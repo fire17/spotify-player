@@ -34,15 +34,7 @@ impl PlayerState {
     pub fn current_playback(&self) -> Option<rspotify::model::CurrentPlaybackContext> {
         let mut playback = self.playback.clone()?;
 
-        // update the playback's progress based on the `playback_last_updated_time`
-        playback.progress = playback.progress.map(|d| {
-            d + if playback.is_playing {
-                chrono::Duration::from_std(self.playback_last_updated_time.unwrap().elapsed())
-                    .unwrap()
-            } else {
-                chrono::Duration::zero()
-            }
-        });
+        playback.progress = self.playback_progress();
 
         // update the playback's metadata based on the `buffered_playback` metadata
         if let Some(ref p) = self.buffered_playback {
@@ -62,21 +54,15 @@ impl PlayerState {
     }
 
     pub fn playback_progress(&self) -> Option<chrono::Duration> {
-        match self.playback {
-            None => None,
-            Some(ref playback) => {
-                let progress = playback.progress?
-                    + if playback.is_playing {
-                        chrono::Duration::from_std(
-                            self.playback_last_updated_time.unwrap().elapsed(),
-                        )
-                        .ok()?
-                    } else {
-                        chrono::Duration::zero()
-                    };
-                Some(progress)
-            }
-        }
+        let playback = self.playback.as_ref()?;
+        let position = playback.progress?;
+        let Some(last) = self
+            .playback_last_updated_time
+            .filter(|_| playback.is_playing)
+        else {
+            return Some(position);
+        };
+        position.checked_add(&chrono::Duration::from_std(last.elapsed()).ok()?)
     }
 
     pub fn playing_context_id(&self) -> Option<ContextId> {

@@ -1,5 +1,6 @@
 mod client;
 mod commands;
+mod core;
 mod handlers;
 
 use crate::config;
@@ -13,6 +14,8 @@ pub use handlers::handle_cli_subcommand;
 
 #[derive(Debug, Serialize, Deserialize, clap::ValueEnum, Clone)]
 pub enum Key {
+    Session,
+    Library,
     Playback,
     Devices,
     UserPlaylists,
@@ -121,6 +124,7 @@ pub enum Command {
         is_offset: bool,
     },
     Seek(i64),
+    SeekTo(u64),
 }
 
 #[derive(Debug, Serialize, Deserialize)]

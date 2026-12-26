@@ -1,5 +1,7 @@
 # Configuration Documentation
 
+The [portable library and bindings](core/README.md) require no player configuration or account. The `spotify-player-bridge` utility uses standard input and output. It does not open a socket. The new `get key session`, `get key library` and `playback seek-to` commands run through the regular authenticated player on the existing `client_port`. Use matching client and server builds.
+
 ## Table of Contents
 
 - [General](#general)

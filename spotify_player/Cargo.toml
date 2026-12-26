@@ -10,6 +10,7 @@ keywords = ["spotify", "tui", "ratatui", "player"]
 readme = "../README.md"
 
 [dependencies]
+spotify-player-core = { path = "../player_core" }
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive", "string"] }
 config_parser2 = "0.1.7"
